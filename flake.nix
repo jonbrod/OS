@@ -1,40 +1,79 @@
 {
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    colmena.url = "github:zhaofengli/colmena";
+  };
 
-  outputs = {nixpkgs, ...}: let
+  outputs = {
+    nixpkgs,
+    colmena,
+    ...
+  }: let
     lib = nixpkgs.lib;
+    system = "x86_64-linux";
     hostDir = ./hosts;
     entries = builtins.readDir hostDir;
 
-    # Nur reguläre .nix-Dateien außer common.nix
-    hostFiles =
+    # Alle Host-Ordner außer dem Boot-Stick für reguläre Systeme / Colmena
+    hostDirs =
       lib.filterAttrs (
-        name: type:
-          type
-          == "regular"
-          && lib.hasSuffix ".nix" name
+        name: type: type == "directory" && name != "bootable-stick"
       )
       entries;
 
-    mkHost = hostName: fileName:
+    commonModules = hostName: [
+      (hostDir + "/${hostName}")
+      {
+        networking.hostName = hostName;
+        services.tailscale.enable = true;
+        networking.firewall.trustedInterfaces = ["tailscale0"];
+        nix.settings.experimental-features = ["nix-command" "flakes"];
+        security.sudo.wheelNeedsPassword = false;
+        users.users.admin = {
+          isNormalUser = true;
+          extraGroups = ["wheel"];
+        };
+      }
+    ];
+
+    mkHost = hostName:
       lib.nixosSystem {
-        modules = [
-          (hostDir + "/${fileName}")
-          {
-            networking.hostName = hostName;
-            services.openssh.enable = true;
-            services.tailscale.enable = true;
-          }
-        ];
+        inherit system;
+        modules = commonModules hostName;
       };
+
+    mkHive = colmena.lib.makeHive (
+      {
+        meta = {
+          nixpkgs = import nixpkgs {inherit system;};
+        };
+      }
+      // lib.mapAttrs (
+        hostName: _: {
+          imports = commonModules hostName;
+          deployment = {
+            targetHost = hostName;
+            targetUser = "admin";
+            buildOnTarget = false;
+            allowLocalDeployment = true;
+          };
+        }
+      )
+      hostDirs
+    );
   in {
     nixosConfigurations =
-      lib.mapAttrs' (
-        fileName: _: let
-          hostName = lib.removeSuffix ".nix" fileName;
-        in
-          lib.nameValuePair hostName (mkHost hostName fileName)
-      )
-      hostFiles;
+      lib.mapAttrs (hostName: _: mkHost hostName) hostDirs
+      // {
+        bootable-stick = lib.nixosSystem {
+          inherit system;
+          modules = [
+            "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
+            ./hosts/bootable-stick
+          ];
+        };
+      };
+
+    colmenaHive = mkHive;
   };
 }
