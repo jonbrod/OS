@@ -16,17 +16,6 @@
   boot.kernelModules = ["kvm-intel"];
   boot.extraModulePackages = [];
 
-  fileSystems."/" = {
-    device = "/dev/disk/by-uuid/c6ea1369-9acb-454a-8f7c-66f294aaf740";
-    fsType = "ext4";
-  };
-
-  fileSystems."/boot" = {
-    device = "/dev/disk/by-uuid/D9BC-8FF7";
-    fsType = "vfat";
-    options = ["fmask=0077" "dmask=0077"];
-  };
-
   swapDevices = [
     {device = "/dev/disk/by-uuid/11800d70-b93e-4eda-8789-6ea5a6452193";}
   ];

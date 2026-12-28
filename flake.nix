@@ -2,11 +2,16 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     colmena.url = "github:zhaofengli/colmena";
+    disko = {
+      url = "github:nix-community/disko";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs = {
     nixpkgs,
     colmena,
+    disko,
     ...
   }: let
     lib = nixpkgs.lib;
@@ -14,15 +19,17 @@
     hostDir = ./hosts;
     entries = builtins.readDir hostDir;
 
-    # Alle Host-Ordner außer dem Boot-Stick für reguläre Systeme / Colmena
+    # Alle Host-Ordner außer ISO-/Stick-Targets für reguläre Systeme & Colmena
+    isoHosts = ["bootable-stick" "minimal"];
     hostDirs =
       lib.filterAttrs (
-        name: type: type == "directory" && name != "bootable-stick"
+        name: type: type == "directory" && !(builtins.elem name isoHosts)
       )
       entries;
 
     commonModules = hostName: [
       (hostDir + "/${hostName}")
+      disko.nixosModules.disko
       {
         networking.hostName = hostName;
         services.tailscale.enable = true;
@@ -42,34 +49,47 @@
         modules = commonModules hostName;
       };
 
-    mkHive = colmena.lib.makeHive (
-      {
+    mkHive =
+      colmena.lib.makeHive {
         meta = {
           nixpkgs = import nixpkgs {inherit system;};
         };
-      }
-      // lib.mapAttrs (
-        hostName: _: {
-          imports = commonModules hostName;
-          deployment = {
-            targetHost = hostName;
-            targetUser = "admin";
-            buildOnTarget = false;
-            allowLocalDeployment = true;
+        defaults = {
+          imports = [disko.nixosModules.disko];
+          services.tailscale.enable = true;
+          networking.firewall.trustedInterfaces = ["tailscale0"];
+          nix.settings.experimental-features = ["nix-command" "flakes"];
+          security.sudo.wheelNeedsPassword = false;
+          users.users.admin = {
+            isNormalUser = true;
+            extraGroups = ["wheel"];
           };
-        }
-      )
-      hostDirs
-    );
+        };
+      }
+      // (
+        lib.mapAttrs (
+          hostName: _: {
+            imports = [(hostDir + "/${hostName}")];
+            networking.hostName = hostName;
+            deployment = {
+              targetHost = hostName;
+              targetUser = "admin";
+              buildOnTarget = false;
+              allowLocalDeployment = true;
+            };
+          }
+        )
+        hostDirs
+      );
   in {
     nixosConfigurations =
       lib.mapAttrs (hostName: _: mkHost hostName) hostDirs
       // {
-        bootable-stick = lib.nixosSystem {
+        minimal = lib.nixosSystem {
           inherit system;
           modules = [
             "${nixpkgs}/nixos/modules/installer/cd-dvd/installation-cd-minimal.nix"
-            ./hosts/bootable-stick
+            ./hosts/minimal
           ];
         };
       };
