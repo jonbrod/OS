@@ -1,40 +1,21 @@
-{pkgs, ...}: {
-  imports = [./tailscale.nix];
+{ config, lib, pkgs, ... }:
+{
+  # Minimaler Live-Stick: gleiche Basis wie alle anderen Hosts über die core-Rolle.
+  roles.core.enable = true;
 
-  isoImage.isoName = "nixos-minimal.iso";
-  nix.settings.experimental-features = ["nix-command" "flakes"];
+  # ISO-Dateiname (früher isoImage.isoName)
+  image.fileName = "nixos-minimal.iso";
 
-  # 1. Echtes OpenSSH statt nur Tailscale SSH (verhindert den ssh-copy-id-Hänger)
-  services.openssh = {
-    enable = true;
-    settings = {
-      PermitRootLogin = "prohibit-password";
-      PasswordAuthentication = false;
-    };
-  };
+  # Live-System soll direkt per SSH/Colmena erreichbar sein.
+  # admin-Benutzer, SSH-Key, passwortloses sudo, OpenSSH, NetworkManager,
+  # Tailscale, Locale/Keymap, Git und Yazi kommen aus roles.core.
 
-  # 2. Passwortloses sudo für nixos-anywhere & colmena
-  security.sudo.wheelNeedsPassword = false;
-
-  # 3. User + Key für direkten Login und nixos-anywhere
-  users.users.admin = {
-    isNormalUser = true;
-    extraGroups = ["wheel"];
-    openssh.authorizedKeys.keys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJVXttq9k1niasz022F62ipMWAcw/IW8DTllR6xQdvn2 jonbrod@laptop"
-    ];
-  };
-
-  users.users.root.openssh.authorizedKeys.keys = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJVXttq9k1niasz022F62ipMWAcw/IW8DTllR6xQdvn2 jonbrod@laptop"
-  ];
-
-  # 4. Nützliche Tools im Live-System
+  # Zusätzliche Werkzeuge für Installation/Partitionierung im Live-System
   environment.systemPackages = with pkgs; [
-    yazi
-    btop
-    git
     parted
     gptfdisk
+    btop
+    git
+    yazi
   ];
 }

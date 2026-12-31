@@ -1,0 +1,23 @@
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://192.168.42.2:8080",
+    "ANTHROPIC_AUTH_TOKEN": "sk-no-key-required",
+    "ANTHROPIC_MODEL": "Qwen3.8-27B",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "Qwen3.8-27B",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "Qwen3.8-27B",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "Gemma4-E4B",
+    "ANTHROPIC_SMALL_FAST_MODEL": "Gemma4-E4B",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "150000",
+    "API_TIMEOUT_MS": "900000",
+    "CONDA_ROOT": "C:/Users/karli/miniforge3",
+    "MAMBA_ROOT_PREFIX": "C:/Users/karli/miniforge3"
+  },
+  "effortLevel": "xhigh",
+  "autoUpdatesChannel": "latest",
+  "skipDangerousModePermissionPrompt": true,
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark",
+  "autoCompactEnabled": true,
+  "tui": "fullscreen"
+}

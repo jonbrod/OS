@@ -1,0 +1,3 @@
+{ ... }: {
+  imports = [ ./euroOffice.nix ];
+}
